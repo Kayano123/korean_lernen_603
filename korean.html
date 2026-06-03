@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>韓語單字記憶助手 (第5-7課)</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --success-color: #2ecc71;
+            --secondary-color: #f5f7fa;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--secondary-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h1 { color: var(--primary-color); margin-bottom: 10px; }
+
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        select, button {
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            transition: opacity 0.2s;
+        }
+
+        button:hover { opacity: 0.8; }
+
+        /* 字卡樣式 */
+        .card-area {
+            perspective: 1000px;
+            margin-bottom: 20px;
+        }
+
+        .flashcard {
+            width: 100%;
+            height: 250px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.4s;
+            cursor: pointer;
+        }
+
+        .flashcard.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            background-color: #e3f2fd;
+        }
+
+        .kr-text { font-size: 32px; font-weight: bold; margin-bottom: 10px; color: #2c3e50; }
+        .cn-text { font-size: 26px; color: #2c3e50; font-weight: bold; }
+        .lesson-tag {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 12px;
+            background: #eee;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .nav-buttons {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .progress { font-size: 14px; color: #666; font-weight: bold; }
+
+        /* 測驗區塊樣式 */
+        .quiz-box {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            padding: 30px 20px;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .hidden { display: none !important; }
+        
+        .quiz-kr-ans {
+            font-size: 32px;
+            color: var(--success-color);
+            font-weight: bold;
+            margin-top: 20px;
+            padding: 5px 15px;
+            border-radius: 8px;
+            background: #e8f8f5;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 id="mainTitle">🇰🇷 韓語單字卡</h1>
+    
+    <!-- 頂部控制列 -->
+    <div class="controls" id="controlPanel">
+        <select id="lessonFilter">
+            <option value="all">所有課程 (5-7)</option>
+            <option value="5">第 5 課：問路</option>
+            <option value="6">第 6 課：問候與近況</option>
+            <option value="7">第 7 課：外貌與服裝</option>
+        </select>
+        <button onclick="shuffleCards()" id="btnShuffle">隨機打亂</button>
+        <button onclick="startQuiz()" style="background-color: #9b59b6;">🎯 10題測驗模式</button>
+    </div>
+
+    <!-- 模式一：普通單字卡區塊 -->
+    <div id="flashcardMode">
+        <div class="card-area">
+            <div class="flashcard" id="card" onclick="this.classList.toggle('is-flipped')">
+                <div class="card-face card-front">
+                    <span class="lesson-tag" id="tagFront">Lesson</span>
+                    <div class="kr-text" id="krDisplay">加載中...</div>
+                    <div style="color: #999; font-size: 12px;">(點擊翻面看中文)</div>
+                </div>
+                <div class="card-face card-back">
+                    <span class="lesson-tag" id="tagBack">Lesson</span>
+                    <div class="cn-text" id="cnDisplay">加載中...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-buttons">
+            <button onclick="prevCard()" style="background:#666">上一個</button>
+            <div class="progress" id="progressText">0 / 0</div>
+            <button onclick="nextCard()">下一個</button>
+        </div>
+    </div>
+
+    <!-- 模式二：中翻韓測驗區塊 -->
+    <div id="quizMode" class="hidden">
+        <div class="quiz-box">
+            <div style="color: #7f8c8d; font-size: 14px; margin-bottom: 10px;">請在紙上寫出以下中文的韓文：</div>
+            <div class="cn-text" id="quizCnDisplay">中文題目</div>
+            <div class="quiz-kr-ans hidden" id="quizKrDisplay">韓文答案</div>
+        </div>
+        
+        <div class="nav-buttons">
+            <button onclick="exitQuiz()" style="background:#e74c3c">結束測驗</button>
+            <div class="progress" id="quizProgressText">第 1 / 10 題</div>
+            <button onclick="showQuizAnswer()" id="btnShowAns" style="background:#f39c12">看答案</button>
+            <button onclick="nextQuiz()" id="btnNextQuiz" class="hidden">下一題</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 完整單字數據庫 (包含第5, 6課部分範例，以及完整的第7課 A、B部分)
+    const vocabData = [
+        // 第 5 課 範例
+        { kr: "쭉 가다", cn: "直走", lesson: 5 },
+        { kr: "우회전하다", cn: "右轉", lesson: 5 },
+        { kr: "횡단보도", cn: "斑馬線", lesson: 5 },
+        { kr: "요금", cn: "費用(料金)", lesson: 5 },
+        
+        // 第 6 課 範例
+        { kr: "오랜만이다", cn: "好久不見", lesson: 6 },
+        { kr: "잘 지내다", cn: "過得很好", lesson: 6 },
+        { kr: "정신이 없다", cn: "忙得不可開交", lesson: 6 },
+
+        // 第 7 課 A. 右側框框：身體特徵、臉型與穿脫動詞
+        { kr: "체격이 크다", cn: "體型高大", lesson: 7 },
+        { kr: "체격이 작다", cn: "體型嬌小", lesson: 7 },
+        { kr: "어깨가 넓다", cn: "肩膀寬", lesson: 7 },
+        { kr: "어깨가 좁다", cn: "肩膀窄", lesson: 7 },
+        { kr: "키가 크다", cn: "個子高", lesson: 7 },
+        { kr: "키가 작다", cn: "個子矮", lesson: 7 },
+        { kr: "마르다", cn: "消瘦", lesson: 7 },
+        { kr: "날씬하다", cn: "苗條的", lesson: 7 },
+        { kr: "뚱뚱하다", cn: "胖的", lesson: 7 },
+        { kr: "다리가 길다", cn: "腿長", lesson: 7 },
+        { kr: "다리가 짧다", cn: "腿短", lesson: 7 },
+        { kr: "배가 나오다", cn: "肚子凸出", lesson: 7 },
+        { kr: "얼굴이 동그랗다", cn: "臉型圓", lesson: 7 },
+        { kr: "얼굴이 네모나다", cn: "臉型方", lesson: 7 },
+        { kr: "코가 높다", cn: "鼻子高", lesson: 7 },
+        { kr: "코가 낮다", cn: "鼻子塌", lesson: 7 },
+        { kr: "눈이 크다", cn: "眼睛大", lesson: 7 },
+        { kr: "눈이 작다", cn: "眼睛小", lesson: 7 },
+        { kr: "얼굴이 잘생기다", cn: "臉蛋好看", lesson: 7 },
+        { kr: "얼굴이 못생기다", cn: "臉蛋不好看", lesson: 7 },
+        { kr: "옷을 입다", cn: "穿衣服", lesson: 7 },
+        { kr: "옷을 벗다", cn: "脫衣服", lesson: 7 },
+        { kr: "신발을 신다", cn: "穿鞋子", lesson: 7 },
+        { kr: "신발을 벗다", cn: "脫鞋子", lesson: 7 },
+        { kr: "모자를 쓰다", cn: "戴帽子", lesson: 7 },
+        { kr: "모자를 벗다", cn: "脫帽子", lesson: 7 },
+        { kr: "안경을 쓰다", cn: "戴眼鏡", lesson: 7 },
+        { kr: "안경을 벗다", cn: "摘下眼鏡", lesson: 7 },
+        { kr: "넥타이를 매다", cn: "繫領帶", lesson: 7 },
+        { kr: "넥타이를 풀다", cn: "解開領帶", lesson: 7 },
+        { kr: "시계를 차다", cn: "戴手錶", lesson: 7 },
+        { kr: "시계를 풀다", cn: "解開手錶", lesson: 7 },
+        { kr: "장갑을 끼다", cn: "戴手套", lesson: 7 },
+        { kr: "장갑을 빼다", cn: "脫手套", lesson: 7 },
+        { kr: "목도리를 하다", cn: "戴圍巾", lesson: 7 },
+        { kr: "목도리를 풀다", cn: "解開圍巾", lesson: 7 },
+
+        // 第 7 課 B. 課文與活動新字彙 (새 어휘)
+        { kr: "닮다", cn: "像（遺傳或長相相似）", lesson: 7 },
+        { kr: "체격", cn: "體型、體格", lesson: 7 },
+        { kr: "면접", cn: "面試", lesson: 7 },
+        { kr: "최선을 다하다", cn: "全力、全力以赴", lesson: 7 },
+        { kr: "기다리고 기다리던", cn: "期待已久的、等了又等的", lesson: 7 },
+        { kr: "미팅", cn: "聯誼", lesson: 7 },
+        { kr: "이상형", cn: "理想型", lesson: 7 },
+        { kr: "첫눈에 반하다", cn: "一見鍾情", lesson: 7 },
+        { kr: "짝", cn: "對、雙、搭檔", lesson: 7 },
+        { kr: "말을 걸다", cn: "搭話、攀談", lesson: 7 },
+        { kr: "으악", cn: "啊！", lesson: 7 },
+        { kr: "첫 번째", cn: "第一次", lesson: 7 },
+        { kr: "보름달", cn: "滿月", lesson: 7 },
+        { kr: "젓가락", cn: "筷子", lesson: 7 },
+        { kr: "단춧구멍", cn: "扣眼", lesson: 7 },
+        { kr: "운동화", cn: "運動鞋", lesson: 7 },
+        { kr: "구두", cn: "皮鞋", lesson: 7 },
+        { kr: "부츠", cn: "靴子", lesson: 7 },
+        { kr: "가방을 메다", cn: "背背包", lesson: 7 },
+        { kr: "가방을 들다", cn: "提包包", lesson: 7 },
+        { kr: "회색", cn: "灰色", lesson: 7 },
+        { kr: "분홍색", cn: "粉紅色", lesson: 7 },
+        { kr: "노란색", cn: "黃色", lesson: 7 },
+        { kr: "파란색", cn: "藍色", lesson: 7 },
+        { kr: "빨간색", cn: "紅色", lesson: 7 },
+        { kr: "까만색", cn: "黑色", lesson: 7 },
+        { kr: "흰색", cn: "白色", lesson: 7 },
+        { kr: "갈색", cn: "棕色", lesson: 7 },
+        { kr: "초록색", cn: "綠色", lesson: 7 },
+        { kr: "평소", cn: "平常", lesson: 7 },
+        { kr: "형제", cn: "兄弟", lesson: 7 },
+        { kr: "얼굴형", cn: "臉型", lesson: 7 },
+        { kr: "살이 찌다", cn: "長胖、發福", lesson: 7 },
+        { kr: "보호하다", cn: "保護", lesson: 7 },
+        { kr: "미아보호소", cn: "走失幼童保護中心", lesson: 7 },
+        { kr: "액세서리", cn: "飾品", lesson: 7 },
+        { kr: "세", cn: "歲（敬語）", lesson: 7 },
+        { kr: "머리카락", cn: "頭髮", lesson: 7 },
+        { kr: "멀리서", cn: "從遠處", lesson: 7 },
+        { kr: "알아보기", cn: "分辨、認出", lesson: 7 },
+        { kr: "실종", cn: "失蹤", lesson: 7 },
+        { kr: "당시", cn: "當時", lesson: 7 },
+        { kr: "적히다", cn: "被記下、被寫下", lesson: 7 },
+        { kr: "목걸이", cn: "項鍊", lesson: 7 },
+        { kr: "알아듣다", cn: "聽懂", lesson: 7 },
+        { kr: "후사하다", cn: "厚謝、重謝", lesson: 7 },
+        { kr: "천사", cn: "天使", lesson: 7 },
+        { kr: "호랑이", cn: "老虎", lesson: 7 },
+        { kr: "연예인", cn: "演藝人員", lesson: 7 },
+        { kr: "아이돌", cn: "偶像", lesson: 7 },
+        { kr: "졸다", cn: "打瞌睡", lesson: 7 },
+        { kr: "늘다", cn: "增加", lesson: 7 },
+        { kr: "줄다", cn: "減少", lesson: 7 },
+        { kr: "줄이다", cn: "使減少", lesson: 7 },
+        { kr: "가늘다", cn: "細的", lesson: 7 }
+    ];
+
+    // 字卡模式變數
+    let currentList = [...vocabData];
+    let currentIndex = 0;
+
+    // 測驗模式變數
+    let quizList = [];
+    let quizIndex = 0;
+
+    // 抓取 DOM 元素
+    const krDisplay = document.getElementById('krDisplay');
+    const cnDisplay = document.getElementById('cnDisplay');
+    const tagFront = document.getElementById('tagFront');
+    const tagBack = document.getElementById('tagBack');
+    const progressText = document.getElementById('progressText');
+    const lessonFilter = document.getElementById('lessonFilter');
+    const cardElement = document.getElementById('card');
+
+    const flashcardMode = document.getElementById('flashcardMode');
+    const quizMode = document.getElementById('quizMode');
+    const controlPanel = document.getElementById('controlPanel');
+    const mainTitle = document.getElementById('mainTitle');
+    const quizCnDisplay = document.getElementById('quizCnDisplay');
+    const quizKrDisplay = document.getElementById('quizKrDisplay');
+    const quizProgressText = document.getElementById('quizProgressText');
+    const btnShowAns = document.getElementById('btnShowAns');
+    const btnNextQuiz = document.getElementById('btnNextQuiz');
+
+    // --- 字卡模式邏輯 ---
+    function updateCard() {
+        if (currentList.length === 0) {
+            krDisplay.innerText = "沒有單字";
+            cnDisplay.innerText = "請更換篩選條件";
+            return;
+        }
+        cardElement.classList.remove('is-flipped');
+        setTimeout(() => {
+            const item = currentList[currentIndex];
+            krDisplay.innerText = item.kr;
+            cnDisplay.innerText = item.cn;
+            tagFront.innerText = `L${item.lesson}`;
+            tagBack.innerText = `L${item.lesson}`;
+            progressText.innerText = `${currentIndex + 1} / ${currentList.length}`;
+        }, 150);
+    }
+
+    function nextCard() {
+        if (currentIndex < currentList.length - 1) { currentIndex++; updateCard(); }
+    }
+
+    function prevCard() {
+        if (currentIndex > 0) { currentIndex--; updateCard(); }
+    }
+
+    function shuffleCards() {
+        currentList.sort(() => Math.random() - 0.5);
+        currentIndex = 0;
+        updateCard();
+    }
+
+    lessonFilter.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val === 'all') {
+            currentList = [...vocabData];
+        } else {
+            currentList = vocabData.filter(item => item.lesson == val);
+        }
+        currentIndex = 0;
+        updateCard();
+    });
+
+    // --- 測驗模式邏輯 ---
+    function startQuiz() {
+        // 從目前篩選過後的單字庫中隨機抓取
+        if (currentList.length < 1) {
+            alert("目前選擇的課程單字庫為空，無法開始測驗！");
+            return;
+        }
+        
+        // 隨機打亂目前清單並切出前 10 題 (若不滿10題就全取)
+        let shuffled = [...currentList].sort(() => Math.random() - 0.5);
+        quizList = shuffled.slice(0, Math.min(10, shuffled.length));
+        
+        quizIndex = 0;
+        
+        // 切換顯示介面
+        mainTitle.innerText = "🎯 中翻韓自主測驗";
+        controlPanel.classList.add('hidden');
+        flashcardMode.classList.add('hidden');
+        quizMode.classList.remove('hidden');
+        
+        updateQuizQuestion();
+    }
+
+    function updateQuizQuestion() {
+        const item = quizList[quizIndex];
+        quizCnDisplay.innerText = item.cn;
+        quizKrDisplay.innerText = item.kr;
+        
+        // 重設按鈕與答案隱藏狀態
+        quizKrDisplay.classList.add('hidden');
+        btnShowAns.classList.remove('hidden');
+        btnNextQuiz.classList.add('hidden');
+        
+        quizProgressText.innerText = `第 ${quizIndex + 1} / ${quizList.length} 題`;
+    }
+
+    function showQuizAnswer() {
+        quizKrDisplay.classList.remove('hidden');
+        btnShowAns.classList.add('hidden');
+        btnNextQuiz.classList.remove('hidden');
+        
+        // 如果是最後一題，改寫按鈕文字
+        if (quizIndex === quizList.length - 1) {
+            btnNextQuiz.innerText = "完成並查看結果";
+        } else {
+            btnNextQuiz.innerText = "下一題";
+        }
+    }
+
+    function nextQuiz() {
+        if (quizIndex < quizList.length - 1) {
+            quizIndex++;
+            updateQuizQuestion();
+        } else {
+            alert("🎉 測試結束！太棒了，回字卡模式繼續複習吧！");
+            exitQuiz();
+        }
+    }
+
+    function exitQuiz() {
+        // 還原介面
+        mainTitle.innerText = "🇰🇷 韓語單字卡";
+        controlPanel.classList.remove('hidden');
+        flashcardMode.classList.remove('hidden');
+        quizMode.classList.add('hidden');
+        updateCard();
+    }
+
+    // 初始化網頁
+    updateCard();
+</script>
+
+</body>
+</html>
